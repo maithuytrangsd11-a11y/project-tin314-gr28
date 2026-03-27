@@ -1,0 +1,50 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile for students and employers",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["student", "employer", "recruiter"] },
+        "companyName": { "type": ["string", "null"] },
+        "website": { "type": ["string", "null"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "createdAt"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Job posting by an employer",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "industry": { "type": "string" },
+        "location": { "type": "string" },
+        "type": { "type": "string" },
+        "salary": { "type": "string" },
+        "deadline": { "type": "string" },
+        "description": { "type": "string" },
+        "requirements": { "type": "string" },
+        "benefits": { "type": "string" },
+        "plan": { "type": "string", "enum": ["free", "pro", "premium"] },
+        "authorId": { "type": "string" },
+        "company": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "draft"] }
+      },
+      "required": ["title", "industry", "location", "type", "deadline", "description", "requirements", "plan", "authorId", "company", "createdAt", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles"
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/Job" },
+      "description": "Job postings"
+    }
+  }
+}

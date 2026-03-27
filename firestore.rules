@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isValidString(text, minLen, maxLen) {
+      return text is string && text.size() >= minLen && text.size() <= maxLen;
+    }
+    function isValidOptionalString(text, minLen, maxLen) {
+      return text == null || (text is string && text.size() >= minLen && text.size() <= maxLen);
+    }
+    
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'createdAt']) &&
+             isValidString(data.email, 3, 100) &&
+             isValidString(data.name, 1, 100) &&
+             data.role in ['student', 'employer', 'recruiter'] &&
+             isValidOptionalString(data.get('companyName', null), 0, 100) &&
+             isValidOptionalString(data.get('website', null), 0, 200) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll(['title', 'industry', 'location', 'type', 'deadline', 'description', 'requirements', 'plan', 'authorId', 'company', 'createdAt', 'status']) &&
+             isValidString(data.title, 1, 200) &&
+             isValidString(data.industry, 1, 100) &&
+             isValidString(data.location, 1, 100) &&
+             isValidString(data.type, 1, 50) &&
+             isValidOptionalString(data.get('salary', ''), 0, 100) &&
+             isValidString(data.deadline, 1, 50) &&
+             isValidString(data.description, 1, 10000) &&
+             isValidString(data.requirements, 1, 10000) &&
+             isValidOptionalString(data.get('benefits', ''), 0, 10000) &&
+             data.plan in ['free', 'pro', 'premium'] &&
+             data.authorId == request.auth.uid &&
+             isValidString(data.company, 1, 100) &&
+             data.createdAt is timestamp &&
+             data.status in ['active', 'draft'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                    request.resource.data.role == resource.data.role &&
+                    request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false; // Users cannot delete their own profile for now
+    }
+
+    match /jobs/{jobId} {
+      // Anyone can read active jobs. Owner can read their own drafts.
+      allow read: if resource.data.status == 'active' || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      allow create: if isAuthenticated() && isValidJob(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.authorId == request.auth.uid && 
+                    isValidJob(request.resource.data) &&
+                    request.resource.data.authorId == resource.data.authorId &&
+                    request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && resource.data.authorId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
